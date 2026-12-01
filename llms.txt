@@ -4,12 +4,15 @@
 
 ## Canonical Links
 
+- Documentation Site: https://xeronsh.github.io/coinglass-decrypt/
 - Repository: https://github.com/xeronsh/coinglass-decrypt
+- Full LLM Reference (`llms-full.txt`): https://xeronsh.github.io/coinglass-decrypt/llms-full.txt
 - README: https://github.com/xeronsh/coinglass-decrypt/blob/main/README.md
 - Core Library (`decrypt.py`): https://github.com/xeronsh/coinglass-decrypt/blob/main/decrypt.py
 - Endpoint Catalog (`discovered_endpoints.py`): https://github.com/xeronsh/coinglass-decrypt/blob/main/discovered_endpoints.py
 - Examples (`example.py`): https://github.com/xeronsh/coinglass-decrypt/blob/main/example.py
 - Releases: https://github.com/xeronsh/coinglass-decrypt/releases
+- Sitemap: https://xeronsh.github.io/coinglass-decrypt/sitemap.xml
 
 ## Decryption Pipeline
 

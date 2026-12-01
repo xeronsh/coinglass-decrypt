@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoinGlass Decrypt — Pure Python CoinGlass API Decryption (AES-128-ECB + gzip)</title>
+  <meta name="description" content="Pure Python decryption for CoinGlass (capi.coinglass.com) internal API responses (v=0/1/2 AES-128-ECB + gzip). Covers 136+ verified crypto derivatives, funding rate, open interest, liquidation, RSI, and ETF flow endpoints with no API key or browser." />
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+  <link rel="canonical" href="https://xeronsh.github.io/coinglass-decrypt/" />
+  <link rel="alternate" type="text/plain" title="LLMs Index" href="https://xeronsh.github.io/coinglass-decrypt/llms.txt" />
+  <link rel="alternate" type="text/plain" title="LLMs Full Reference" href="https://xeronsh.github.io/coinglass-decrypt/llms-full.txt" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="CoinGlass Decrypt — Pure Python CoinGlass API Decryption" />
+  <meta property="og:description" content="Decrypt 136+ CoinGlass internal crypto derivatives, funding rate, OI, liquidation, RSI, and ETF flow endpoints in pure Python without an API key or browser." />
+  <meta property="og:url" content="https://xeronsh.github.io/coinglass-decrypt/" />
+  <meta property="og:site_name" content="CoinGlass Decrypt" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="CoinGlass Decrypt — Pure Python CoinGlass API Decryption" />
+  <meta name="twitter:description" content="AES-128-ECB + gzip decryption (v=0/1/2) for 136+ CoinGlass endpoints in Python." />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareSourceCode",
+        "name": "CoinGlass Decrypt",
+        "description": "Pure Python decryption for CoinGlass internal API responses (AES-128-ECB + gzip, v=0/1/2) covering 136+ crypto derivatives, funding rate, open interest, liquidation, RSI, and ETF flow endpoints without an API key or browser.",
+        "codeRepository": "https://github.com/xeronsh/coinglass-decrypt",
+        "url": "https://xeronsh.github.io/coinglass-decrypt/",
+        "programmingLanguage": "Python",
+        "runtimePlatform": "Python >= 3.10",
+        "license": "https://opensource.org/licenses/MIT",
+        "version": "1.0.0",
+        "author": {
+          "@type": "Person",
+          "name": "Xeron",
+          "alternateName": "xeronsh",
+          "url": "https://github.com/xeronsh"
+        },
+        "keywords": ["coinglass", "coinglass-api", "aes-128-ecb", "crypto-derivatives", "funding-rate", "open-interest", "liquidation", "etf-flows", "python"]
+      },
+      {
+        "@type": "HowTo",
+        "name": "How to Decrypt CoinGlass Internal API Responses in Python",
+        "description": "Five-step pipeline to derive Key0 from response header v and decrypt CoinGlass encrypted JSON payloads with AES-128-ECB and gzip.",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "position": 1,
+            "name": "Send Request with Encryption Headers",
+            "text": "Send a GET request to capi.coinglass.com with encryption: true and cache-ts-v2 millisecond timestamp headers."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 2,
+            "name": "Derive First-Layer Key0",
+            "text": "Compute Key0 = base64(seed)[:16] based on response header v (v=0 uses cache-ts-v2, v=1 uses URL path, v=2 uses response time header)."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 3,
+            "name": "Decrypt the User Header Token",
+            "text": "Base64-decode the user response header, decrypt with AES-128-ECB using Key0, and gunzip to recover the 16-character inner AES key."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 4,
+            "name": "Decrypt the Encrypted Data Payload",
+            "text": "Base64-decode JSON[\"data\"] and decrypt with AES-128-ECB using the inner AES key."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 5,
+            "name": "Gunzip and Parse JSON",
+            "text": "Decompress the decrypted bytes with gzip.decompress and parse with json.loads."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does CoinGlass encrypt its internal capi.coinglass.com API responses?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "CoinGlass uses two-round AES-128-ECB + gzip encryption: the HTTP response header user contains an encrypted 16-character AES key encrypted with Key0 = base64(seed)[:16] (derived from v=0/1/2), and the JSON data field holds the gzipped JSON payload encrypted with that inner key."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I need a CoinGlass API key or headless browser?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Public web endpoints work with standard Python requests when encryption: true and cache-ts-v2 headers are included."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why did decrypt() fail when v='1'?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "When v='1', Key0 is derived from urlparse(url).path, so you must pass the request url argument to decrypt(..., url=url), or use fetch_and_decrypt(url) which passes it automatically."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What happens if CoinGlass rotates v to '0' or '2'?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "decrypt.py supports v='0' (using the cache-ts-v2 request timestamp), v='1' (using the URL path), v='2' (using the time response header), and legacy v=55/66/77 constants."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What crypto derivatives data is available through CoinGlass Decrypt?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "136 verified encrypted endpoints across spot RSI, futures liquidations, long/short ratios, funding rates, open interest, options strike pain, ETF flows, Grayscale holdings, Hyperliquid vaults, and market indices."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --bg-subtle: #f6f8fa;
+      --fg: #1f2328;
+      --fg-muted: #59636e;
+      --border: #d0d7de;
+      --accent: #0969da;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --bg-subtle: #161b22;
+        --fg: #e6edf3;
+        --fg-muted: #8b949e;
+        --border: #30363d;
+        --accent: #58a6ff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 20px 64px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    main { max-width: 860px; margin: 0 auto; }
+    h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.3rem; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    h3 { font-size: 1.05rem; margin: 20px 0 8px; }
+    p, li { max-width: 72ch; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; margin-bottom: 20px; color: var(--fg-muted); }
+    .callout {
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 16px 0;
+    }
+    pre {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { background: var(--bg-subtle); }
+    footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--fg-muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="nav" aria-label="Primary links">
+      <a href="https://github.com/xeronsh/coinglass-decrypt">GitHub Repository</a>
+      <a href="https://github.com/xeronsh/coinglass-decrypt/releases/tag/v1.0.0">Release v1.0.0</a>
+      <a href="https://xeronsh.github.io/coinglass-decrypt/llms.txt">llms.txt</a>
+      <a href="https://xeronsh.github.io/coinglass-decrypt/llms-full.txt">llms-full.txt</a>
+      <a href="https://github.com/xeronsh/coinglass-decrypt/blob/main/discovered_endpoints.py">Endpoint Catalog</a>
+    </nav>
+
+    <h1>CoinGlass Decrypt</h1>
+    <div class="callout">
+      <p><strong>TL;DR:</strong> Pure Python library (<code>decrypt.py</code>) to fetch and decrypt CoinGlass (<code>capi.coinglass.com</code>) internal API responses via two-round <code>AES-128-ECB</code> + <code>gzip</code> (<code>v=0/1/2</code>). Covers <strong>136+ verified endpoints</strong> across crypto derivatives, funding rates, open interest, liquidations, RSI, ETF flows, and Hyperliquid with <strong>no API key and no browser required</strong>.</p>
+      <p><strong>中文简介：</strong>纯 Python 实现的 CoinGlass 内部接口解密库（支持 <code>v=0/1/2</code> 双层 AES-128-ECB + gzip），无需 API Key 或无头浏览器，直接获取资金费率（funding rate）、持仓量（OI）、爆仓清算、RSI、ETF 流向与 Hyperliquid 等 136+ 加密市场数据。</p>
+    </div>
+
+    <h2>Quick Start</h2>
+    <pre><code>pip install requests pycryptodome
+git clone https://github.com/xeronsh/coinglass-decrypt.git
+cd coinglass-decrypt
+python example.py</code></pre>
+
+    <h2>Decryption Pipeline &amp; Key Derivation</h2>
+    <p>CoinGlass delivers a per-response encrypted AES key inside the <code>user</code> HTTP response header alongside a key-derivation selector header <code>v</code>. The first-layer key is <code>Key0 = base64(seed)[:16]</code>:</p>
+    <table>
+      <thead>
+        <tr><th><code>v</code></th><th><code>seed</code> source</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>0</code></td><td>Request header <code>cache-ts-v2</code> (ms timestamp)</td><td>Pass <code>cache_ts=...</code> to <code>decrypt()</code></td></tr>
+        <tr><td><code>1</code></td><td>URL path (<code>urlparse(url).path</code>)</td><td>Universal across 136 active endpoints; pass <code>url=...</code></td></tr>
+        <tr><td><code>2</code></td><td>Response header <code>time</code></td><td>Pass <code>time_header=...</code> to <code>decrypt()</code></td></tr>
+        <tr><td><code>55/66/77</code></td><td>Legacy webpack constants in <code>_KEY_TABLE</code></td><td>Backward compatibility only</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Python API Reference</h2>
+    <h3><code>fetch_and_decrypt(url, params=None, timeout=30)</code></h3>
+    <pre><code>from decrypt import fetch_and_decrypt
+
+data = fetch_and_decrypt(
+    "https://capi.coinglass.com/api/spot/rsi/list",
+    {"pageSize": 500, "pageNum": 1},
+)
+print(data["total"])</code></pre>
+
+    <h3><code>decrypt(encrypted_body, user_token_b64, v, url="", *, cache_ts="", time_header="")</code></h3>
+    <pre><code>from decrypt import decrypt
+import requests
+
+url = "https://capi.coinglass.com/api/spot/rsi/list"
+resp = requests.get(
+    url,
+    params={"pageSize": 2},
+    headers={"encryption": "true", "Origin": "https://www.coinglass.com", "Referer": "https://www.coinglass.com"},
+)
+data = decrypt(resp.text, resp.headers["user"], resp.headers["v"], url=url, time_header=resp.headers.get("time", ""))</code></pre>
+
+    <h2>Verified Data Categories (136+ Endpoints)</h2>
+    <table>
+      <thead>
+        <tr><th>Category</th><th>Count</th><th>Highlights</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Spot &amp; Coins</td><td>14</td><td>RSI (15m–24h) for 400+ coins, markets, flows, unlock schedule</td></tr>
+        <tr><td>Futures &amp; Liquidations</td><td>16</td><td>Liquidation chart/today, L/S ratio, big orders, OI, volume</td></tr>
+        <tr><td>Funding Rate &amp; OI</td><td>11</td><td>Exchange rankings, averages, arbitrage, OI/Volume ratio</td></tr>
+        <tr><td>Options &amp; Basis</td><td>7</td><td>Top OI/volume, strike pain, net premium heatmap, basis</td></tr>
+        <tr><td>ETF &amp; Grayscale</td><td>10</td><td>ETF flows, BITO, GBTC history, shareholders</td></tr>
+        <tr><td>Hyperliquid &amp; Derivatives</td><td>8</td><td>Vaults, top positions, exchange/DEX directories</td></tr>
+        <tr><td>Indices, Macro &amp; TradFi</td><td>50+</td><td>CGDI, CGRI, Pi Cycle, AHR999, NUPL, calendar, TradFi</td></tr>
+      </tbody>
+    </table>
+    <p>See <a href="https://xeronsh.github.io/coinglass-decrypt/llms-full.txt">llms-full.txt</a> or <a href="https://github.com/xeronsh/coinglass-decrypt/blob/main/discovered_endpoints.py">discovered_endpoints.py</a> for the full endpoint list.</p>
+
+    <h2>FAQ</h2>
+    <h3>How does CoinGlass encrypt its internal capi.coinglass.com API responses?</h3>
+    <p>It applies two-round AES-128-ECB + gzip: the <code>user</code> response header holds a gzipped 16-char key encrypted with <code>Key0 = base64(seed)[:16]</code>, and the JSON <code>data</code> field holds the gzipped JSON payload encrypted with that inner key.</p>
+    <h3>Do I need a CoinGlass API key or headless browser?</h3>
+    <p>No. Public web endpoints work with standard Python <code>requests</code> using <code>encryption: true</code> and <code>cache-ts-v2</code> headers.</p>
+    <h3>Why did decrypt() fail when v="1"?</h3>
+    <p>For <code>v="1"</code>, <code>Key0</code> is derived from <code>urlparse(url).path</code>, so <code>url</code> must be passed to <code>decrypt(..., url=url)</code> (or use <code>fetch_and_decrypt(url)</code>).</p>
+
+    <footer>
+      Educational and research use only. MIT License &middot; <a href="https://github.com/xeronsh/coinglass-decrypt">github.com/xeronsh/coinglass-decrypt</a> &middot; <a href="https://xeronsh.github.io/coinglass-decrypt/sitemap.xml">sitemap.xml</a>
+    </footer>
+  </main>
+</body>
+</html>

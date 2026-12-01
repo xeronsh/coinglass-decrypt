@@ -1,0 +1,206 @@
+# CoinGlass Decrypt (`xeronsh/coinglass-decrypt`)
+
+> Pure Python decryption of CoinGlass (`capi.coinglass.com`) internal API responses using two-layer AES-128-ECB + gzip (`v=0/1/2` and legacy `v=55/66/77`), covering 136+ verified crypto market data endpoints without an API key or browser.
+
+## Canonical Links
+
+- Repository: https://github.com/xeronsh/coinglass-decrypt
+- README: https://github.com/xeronsh/coinglass-decrypt/blob/main/README.md
+- Core Library (`decrypt.py`): https://github.com/xeronsh/coinglass-decrypt/blob/main/decrypt.py
+- Endpoint Catalog (`discovered_endpoints.py`): https://github.com/xeronsh/coinglass-decrypt/blob/main/discovered_endpoints.py
+- Examples (`example.py`): https://github.com/xeronsh/coinglass-decrypt/blob/main/example.py
+- Releases: https://github.com/xeronsh/coinglass-decrypt/releases
+
+## Decryption Pipeline
+
+1. Derive `Key0 = base64(seed)[:16]` from response header `v`:
+   - `v="0"`: `seed = cache-ts-v2` request header (millisecond timestamp)
+   - `v="1"`: `seed = urlparse(url).path` (universal across 136 verified endpoints)
+   - `v="2"`: `seed = time` response header
+   - `v="55"|"66"|"77"`: legacy static constants in `_KEY_TABLE`
+2. Decrypt base64 `user` response header with `AES-128-ECB(Key0)` and `gzip.decompress` to obtain the 16-char inner AES key.
+3. Decrypt base64 `JSON["data"]` body with `AES-128-ECB(actual_key)` and `gzip.decompress` to get plain JSON.
+
+## Public Python API (`decrypt.py`)
+
+- `decrypt(encrypted_body: str, user_token_b64: str, v: str, url: str = "", *, cache_ts: str = "", time_header: str = "") -> Dict[str, Any]`
+- `fetch_and_decrypt(url: str, params: dict = None, timeout: int = 30) -> Dict[str, Any]`
+
+## Dependencies & Runtime
+
+- Python `>= 3.10`
+- `requests`, `pycryptodome`
+
+## Representative Verified Endpoints (`https://capi.coinglass.com`)
+
+- Spot RSI: `/api/spot/rsi/list` (`pageSize`, `pageNum`)
+- Futures Home Statistics: `/api/futures/home/statistics`
+- Futures Liquidations: `/api/futures/liquidation/chart`, `/api/futures/liquidation/today`
+- Long/Short Ratio: `/api/futures/longShortRate`
+- Funding Rates: `/api/fundingRate/list`, `/api/fundingRate/rank`, `/api/fundingRate/arbitrage-list`
+- Open Interest: `/api/openInterest/statistics`, `/api/openInterest/info`
+- Options: `/api/option/statistics` (see `discovered_endpoints.py` for full list)
+- ETF Flows: `/api/etf/flow`
+- Indices: `/api/index/cgdi`
+- Hyperliquid & Grayscale: listed in `discovered_endpoints.py`
+
+- Documentation Site: https://xeronsh.github.io/coinglass-decrypt/
+- Sitemap: https://xeronsh.github.io/coinglass-decrypt/sitemap.xml
+- Citation: https://github.com/xeronsh/coinglass-decrypt/blob/main/CITATION.cff
+
+## Complete Verified Encrypted Endpoints (capi.coinglass.com, 136 endpoints)
+
+- `/api/spot/rsi/list` | params={"pageSize": 500, "pageNum": 1}
+- `/api/spot/coin/markets` | params={"symbol": "BTC"}
+- `/api/spot/coin/info` | params={"symbol": "BTC"}
+- `/api/spot/coin/symbol` | params={"symbol": "BTC"}
+- `/api/spot/coin/outIn` | params={"symbol": "BTC"}
+- `/api/spot/outIn/category`
+- `/api/spot/support/coin`
+- `/api/spot/margin/realCrossLendingRate`
+- `/api/spot/marketCap/data`
+- `/api/spot/pricePerformance` | params={"symbol": "BTC"}
+- `/api/futures/liquidation/chart` | params={"symbol": "BTC", "interval": "1h"}
+- `/api/futures/liquidation/today` | params={"symbol": "BTC"}
+- `/api/futures/liquidation/maxOrder`
+- `/api/futures/liquidation/ex/info`
+- `/api/futures/longShortRate` | params={"symbol": "BTC", "timeType": 1, "type": 0}
+- `/api/futures/home/statistics`
+- `/api/futures/bigOrder` | params={"symbol": "BTC"}
+- `/api/futures/data/distribution` | params={"symbol": "BTCUSDT", "exName": "Binance"}
+- `/api/futures/coins/priceChange`
+- `/api/futures/v2/coins/markets`
+- `/api/futures/v2/marginMarketCap`
+- `/api/futures/vol/chart` | params={"symbol": "BTC", "type": 1, "timeType": 1}
+- `/api/futures/select/coins/tickers`
+- `/api/futures/accountAndPosition/list`
+- `/api/futures/ocPcCompare`
+- `/api/futures/market/category?full=true`
+- `/api/fundingRate/list` | params={"pageSize": 100, "pageNum": 1}
+- `/api/fundingRate/rank` | params={"pageSize": 100}
+- `/api/fundingRate/avg`
+- `/api/fundingRate/flow`
+- `/api/fundingRate/coin/detail` | params={"symbol": "BTC"}
+- `/api/fundingRate/arbitrage-list`
+- `/api/fundingRate/interestArbitrageV2`
+- `/api/fundingRate/v2/home`
+- `/api/openInterest/statistics`
+- `/api/openInterest/info` | params={"symbol": "BTC"}
+- `/api/openInterest/oiVolRadio` | params={"symbol": "BTC"}
+- `/api/option/statistics`
+- `/api/option/vol/history` | params={"symbol": "BTC"}
+- `/api/option/top/oi` | params={"symbol": "BTC"}
+- `/api/option/top/vol` | params={"symbol": "BTC"}
+- `/api/option/strike_pain` | params={"symbol": "BTC"}
+- `/api/option/netPremiumStrikeHeatmap` | params={"symbol": "BTC"}
+- `/api/vol/overview`
+- `/api/vol/history`
+- `/api/vol/coin/detail/overview` | params={"symbol": "BTC"}
+- `/api/marketCapRank` | params={"pageSize": 100}
+- `/api/marketCapRank/history` | params={"symbol": "BTC"}
+- `/api/marketCap/history` | params={"symbol": "BTC"}
+- `/api/marketCap/stablecoin/history` | params={"symbol": "USDT"}
+- `/api/marketCap/type/history` | params={"symbol": "BTC"}
+- `/api/index/cgdi`
+- `/api/index/cgdi/performance`
+- `/api/index/cgri` | params={"symbol": "BTC"}
+- `/api/index/cgri/performance` | params={"symbol": "BTC"}
+- `/api/index/pi`
+- `/api/index/macdList`
+- `/api/index/rsiMap` | params={"symbol": "BTC"}
+- `/api/index/history`
+- `/api/index/bitcoinBubbleIndex`
+- `/api/index/bitcoinProfitableDays`
+- `/api/index/goldenRatioMultiplier`
+- `/api/index/stockFlow`
+- `/api/index/puellMultiple`
+- `/api/index/logLogRegression`
+- `/api/index/v2/ahr999`
+- `/api/index/towYearMAMultiplier`
+- `/api/index/towHundredWeekMovingAvgHeatmap`
+- `/api/index/volatilityHistory` | params={"symbol": "BTC"}
+- `/api/etf/overview`
+- `/api/etf/flow`
+- `/api/etf/bito`
+- `/api/etf/bito/history/chart`
+- `/api/etf/history/chart?type=2`
+- `/api/derivative/exchange/list`
+- `/api/derivative/exchange/info` | params={"exName": "Binance"}
+- `/api/derivative/exchange/dex/list`
+- `/api/tradingData/accountList`
+- `/api/tradingData/bitfinex/symbols`
+- `/api/tradingData/sta?type=2`
+- `/api/hyperliquid/vaults`
+- `/api/hyperliquid/topPosition`
+- `/api/hyperliquid/topPosition/action`
+- `/api/hyperliquid/address/symbol/group`
+- `/api/hyperliquid/position/user/count`
+- `/api/grayscaleOpenInterest`
+- `/api/grayscaleOpenInterest/history`
+- `/api/grayscale/shareholders`
+- `/api/grayscale/eft/gbtc/history`
+- `/api/grayscale/market/history`
+- `/api/moneyFlow/history` | params={"symbol": "BTC"}
+- `/api/basis/current/chart` | params={"symbol": "BTC"}
+- `/api/economic/calendar/data`
+- `/api/economic/calendar/event`
+- `/api/economic/calendar/activities`
+- `/api/marketHistory`
+- `/api/marketVolatility` | params={"symbol": "BTC"}
+- `/api/bitcoinTreasuries`
+- `/api/bull_market_peak_indicator`
+- `/api/tradfi/overview`
+- `/api/tradfi/overall-distribution`
+- `/api/tradfi/sector-statistics-list`
+- `/api/stock/list`
+- `/api/stock/v2/list` | params={"type": 2}
+- `/api/stock/all/list`
+- `/api/stock/market/history/all`
+- `/api/coin/search` | params={"keyword": "BTC"}
+- `/api/coin/liquidation` | params={"symbol": "BTC"}
+- `/api/coin/hot/exs`
+- `/api/coin/unlock/list`
+- `/api/select/coins/tickers`
+- `/api/support/symbol`
+- `/api/v2/support/symbol`
+- `/api/home/v2/coinMarkets` | params={"sort": "rsi4h", "order": "desc", "pageNum": 1, "pageSize": 5, "ex": "all"}
+- `/api/home/card`
+- `/api/home/card2`
+- `/api/home/card4`
+- `/api/escape/index/altCoinSeason`
+- `/api/escape/index/bitcoinDominance`
+- `/api/escape/index/longTermHolderSupply`
+- `/api/escape/index/shortTermHolderSupply`
+- `/api/escape/index/reserveRisk`
+- `/api/escape/index/nupl`
+- `/api/escape/index/rhodlRatio`
+- `/api/escape/index/oscillator`
+- `/api/escape/index/fourYearMovingAverage`
+- `/api/escape/index/cBBIIndex`
+- `/api/escape/index/mayerMultiple`
+- `/api/escape/index/aHR999Escape`
+- `/api/ip/country`
+- `/api/ls/sentiment`
+- `/api/utxo/list`
+- `/api/marv/z-score/list`
+- `/api/itbit/vol/chart`
+- `/api/book/funding_k`
+- `/api/price` | params={"symbol": "BTC", "interval": "1d"}
+
+## Non-Encrypted Active Endpoints
+
+- `plain_working` | params={"/api/support/symbol": {"desc": "支持的交易对列表（明文）", "params": null}, "/api/v2/support/symbol": {"desc": "v2 支持的交易对（实测是加密的，v=1）", "params": null}}
+- `xW_wrapper` | params=["/coin-community/api/alarm/create", "/coin-community/api/alarm/delete", "/coin-community/api/alarm/list", "/coin-community/api/alarm/msg", "/coin-community/api/alarm/update", "/coin-community/api/alarm/update/status", "/coin-community/api/user/collect/filter/delete", "/coin-community/api/user/collect/filter/save", "/coin-community/api/user/collect/list?type=11", "/coin-community/api/user/billAddress/find", "/coin-community/api/user/billAddress/save"]
+- `full_urls` | params=["https://capi.coinglass.com/coin-community/api/user/contract/symbol/collect", "https://fapi.coinglass.com/coin-community/api/user/collect/update/hy/remark", "https://fapi.coinglass.com/coin-community/api/user/contract/symbol/collect"]
+
+## Special Heatmap Endpoints
+
+- `liquidity_heatmap_v3` | params={"url": "https://capi.coinglass.com/liquidity-heatmap/api/liquidity/v3/heatmap", "description": "Liquidity heatmap v3 (non-encrypted)", "params": {"symbol": "BTC", "interval": "1h", "level": 3}}
+- `liquidity_heatmap_v4` | params={"url": "https://capi.coinglass.com/liquidity-heatmap/api/liquidity/v4/heatmap", "description": "Liquidity heatmap v4 (non-encrypted, has extra auth)", "params": {"symbol": "BTC", "interval": "1h"}, "note": "Requires auth token - sends t={auth_token} in POST body"}
+
+## Additional Active Webpack Endpoints
+
+- `{'url': 'https://capi.coinglass.com/api/block/transaction/analytics', 'status': 'encrypted_working', 'params': {'symbol': 'BTC'}, 'note': '返回 NoneType data，可能需要在页面上下文中调用'}`
+- `{'url': 'https://fapi.coinglass.com/api/treasury/totalHistory', 'status': 'encrypted_working', 'params': None, 'note': 'v=1 加密，返回 list[3103] treasury 历史数据'}`
+- `{'url': 'https://fapi.coinglass.com/api/treasury/stockDetails', 'status': 'non_encrypted', 'params': None}`
+- `{'url': 'https://fapi.coinglass.com/api/v2/kline', 'status': 'non_encrypted', 'params': {'symbol': 'BTC', 'interval': '1h', 'limit': 100}, 'note': '返回 success 但无 data→kline 需交易对参数'}`

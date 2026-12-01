@@ -1,5 +1,7 @@
 # CoinGlass Decrypt
 
+**Docs**: [xeronsh.github.io/coinglass-decrypt](https://xeronsh.github.io/coinglass-decrypt/) · **LLM Index**: [`llms.txt`](llms.txt) / [`llms-full.txt`](llms-full.txt) · **Release**: [`v1.0.0`](https://github.com/xeronsh/coinglass-decrypt/releases/tag/v1.0.0)
+
 > **TL;DR**: Open-source Python library (`decrypt.py`) to fetch and decrypt CoinGlass (`capi.coinglass.com`) internal API payloads using pure two-layer `AES-128-ECB` + `gzip` decryption (`v=0/1/2`). Covers **136+ verified crypto market data endpoints** (spot RSI, futures liquidations, funding rates, open interest, options, ETF flows, and Hyperliquid vaults) with **no API key and no headless browser required**.
 >
 > **中文简介**：纯 Python 实现的 CoinGlass 内部接口响应解密库（支持 `v=0/1/2` 双层 AES-128-ECB + gzip 解密），无需 API Key 或浏览器即可解析 136+ 加密行情接口（资金费率 funding rate、持仓量 OI、爆仓清算、RSI、ETF 流向与 Hyperliquid 等）。
@@ -236,7 +238,10 @@ See [`example.py`](example.py) for a working demo.
 | [`check_endpoints.py`](check_endpoints.py) | Automated multi-endpoint verification script |
 | [`test_endpoints.py`](test_endpoints.py) | Endpoint test suite matching `check_endpoints.py` |
 | [`pyproject.toml`](pyproject.toml) | Python package metadata (`>=3.10`, `requests`, `pycryptodome`) |
+| [`CITATION.cff`](CITATION.cff) | Standard software citation metadata |
 | [`llms.txt`](llms.txt) | Structured summary index for LLM crawlers and AI search engines |
+| [`llms-full.txt`](llms-full.txt) | Complete endpoint catalog and API reference for LLM ingestion |
+| [`docs/`](docs/) | Static GitHub Pages documentation site with Schema.org JSON-LD & `sitemap.xml` |
 
 ---
 

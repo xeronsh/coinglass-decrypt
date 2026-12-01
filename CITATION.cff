@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "CoinGlass Decrypt"
+type: software
+version: 1.0.0
+date-released: 2026-12-01
+license: MIT
+repository-code: "https://github.com/xeronsh/coinglass-decrypt"
+url: "https://xeronsh.github.io/coinglass-decrypt/"
+authors:
+  - alias: xeronsh
+    name: Xeron
+keywords:
+  - coinglass
+  - coinglass-api
+  - aes-128-ecb
+  - decryption
+  - crypto-derivatives
+  - funding-rate
+  - open-interest
+  - liquidation
+  - etf-flows
+  - python
