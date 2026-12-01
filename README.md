@@ -1,8 +1,10 @@
 # CoinGlass Decrypt
 
-**Pure Python decryption of CoinGlass internal API responses. No API key, no browser required.**
+> **TL;DR**: Open-source Python library (`decrypt.py`) to fetch and decrypt CoinGlass (`capi.coinglass.com`) internal API payloads using pure two-layer `AES-128-ECB` + `gzip` decryption (`v=0/1/2`). Covers **136+ verified crypto market data endpoints** (spot RSI, futures liquidations, funding rates, open interest, options, ETF flows, and Hyperliquid vaults) with **no API key and no headless browser required**.
+>
+> **中文简介**：纯 Python 实现的 CoinGlass 内部接口响应解密库（支持 `v=0/1/2` 双层 AES-128-ECB + gzip 解密），无需 API Key 或浏览器即可解析 136+ 加密行情接口（资金费率 funding rate、持仓量 OI、爆仓清算、RSI、ETF 流向与 Hyperliquid 等）。
 
-CoinGlass ([coinglass.com](https://www.coinglass.com)) is a cryptocurrency data aggregator that encrypts its public API payloads with AES-128-ECB. This project reverse-engineers the encryption scheme (extracted from the CoinGlass webpack module 12471) and provides a simple Python interface to decrypt any endpoint.
+CoinGlass ([coinglass.com](https://www.coinglass.com)) is a cryptocurrency derivatives and market data aggregator that encrypts its internal web API payloads with AES-128-ECB. This project documents and implements the decryption pipeline (analyzed from CoinGlass frontend webpack module 12471) as a lightweight Python module.
 
 ---
 
@@ -13,7 +15,7 @@ pip install requests pycryptodome
 python example.py
 ```
 
-Or with uv:
+Or with `uv`:
 
 ```bash
 uv sync
@@ -24,42 +26,44 @@ uv run python example.py
 
 ## How It Works
 
-CoinGlass encrypts API responses, but the decryption key is delivered alongside the encrypted data via response headers.
+CoinGlass encrypts API JSON responses, while delivering the per-response decryption key inside HTTP response headers.
 
-```
-Request  ──→  GET /api/spot/rsi/list  (with `encryption: true` header)
-                  │
+```text
+Request   ──→  GET /api/spot/rsi/list  (headers: encryption=true, cache-ts-v2=<ms>)
+                   │
 Response  ──→  Headers: { user: <base64 token>, v: "1" }
-                  │
-                  ▼
-            1. Key0 = base64(url_path)[:16]    (v=1 scheme)
-            2. AES-128-ECB decrypt(user_token, Key0) → gzip(actual_key)
-            3. Gunzip → 16-char hex AES key
-            4. AES-128-ECB decrypt(encrypted_body, key) → gzip(JSON)
-            5. Gunzip → plain JSON
+                   │
+                   ▼
+             1. Key0 = base64(seed)[:16]        (seed depends on v: 0 / 1 / 2)
+             2. AES-128-ECB decrypt(user_token, Key0) → gzip(actual_key)
+             3. Gunzip → 16-char AES key
+             4. AES-128-ECB decrypt(encrypted_body["data"], actual_key) → gzip(JSON)
+             5. Gunzip → plain JSON
 ```
 
-No authentication, cookies, session, or API key is needed. Anyone can decrypt any endpoint.
+No authentication, cookies, session, or paid API key is required for public endpoints.
 
-### Key Derivation (v=1, universal)
+### Key Derivation (`v=0`, `v=1`, `v=2`)
 
-All current CoinGlass endpoints use **`v=1`** (confirmed across 136 endpoints). The first-layer key is derived from the URL path:
+The first-layer key `Key0` is derived from `base64(seed)[:16]`, where `seed` is selected by the response header `v` (see `_derive_key0` in [`decrypt.py`](decrypt.py)):
 
-| `v` | Key0 = `base64(…)[:16]` | Example |
-|-----|--------------------------|---------|
-| 1   | URL path | `/api/futures/home/statistics` → `L2FwaS9mdXR1cmVz` |
+| `v` | `seed` source | Example |
+|-----|---------------|---------|
+| `0` | Request header `cache-ts-v2` (millisecond timestamp) | `"1700000000000"` |
+| `1` | URL path (`urlparse(url).path`) — universal across 136 current endpoints | `/api/futures/home/statistics` → `L2FwaS9mdXR1cmVz` |
+| `2` | Response header `time` | Server `time` header value |
 
-**Legacy** `v=55/66/77` constants (extracted from webpack module 12471, **no longer returned by any endpoint**):
+**Legacy** `v=55/66/77` constants (from older webpack builds, kept in `_KEY_TABLE` for backward compatibility, **no longer returned by active endpoints**):
 
-| `v` | Constant | Key0 |
-|-----|----------|------|
-| 55  | `170b070da9654622` | `MTcwYjA3MGRhOTY1NDYyMg==`[:16] = `MTcwYjA3MGRhOTY1` |
-| 66  | `d6537d845a964081` | `ZDY1MzdkODQ1YTk2NDA4MQ==`[:16] = `ZDY1MzdkODQ1YTk2` |
-| 77  | `863f08689c97435b` | `ODYzZjA4Njg5Yzk3NDM1Yg==`[:16] = `ODYzZjA4Njg5Yzk3` |
+| `v` | Constant | `Key0` |
+|-----|----------|--------|
+| `55` | `170b070da9654622` | `MTcwYjA3MGRhOTY1NDYyMg==`[:16] = `MTcwYjA3MGRhOTY1` |
+| `66` | `d6537d845a964081` | `ZDY1MzdkODQ1YTk2NDA4MQ==`[:16] = `ZDY1MzdkODQ1YTk2` |
+| `77` | `863f08689c97435b` | `ODYzZjA4Njg5Yzk3NDM1Yg==`[:16] = `ODYzZjA4Njg5Yzk3` |
 
 ### Request Format
 
-Every encrypted endpoint requires these request headers:
+Every encrypted endpoint requires browser-like headers including `encryption: true` and `cache-ts-v2`:
 
 ```http
 GET /api/spot/rsi/list?pageSize=500&pageNum=1
@@ -69,7 +73,7 @@ encryption: true
 language: en
 cache-ts-v2: <current_time_ms>
 Origin: https://www.coinglass.com
-Referer: https://www.coinglass.com/
+Referer: https://www.coinglass.com
 User-Agent: Mozilla/5.0 (X11; Linux x86_64) Chrome/125.0.0.0 Safari/537.36
 ```
 
@@ -88,27 +92,38 @@ content-type: application/json
 {"code":"0","msg":"success","data":"<base64_encrypted_payload>"}
 ```
 
-Non-encrypted endpoints return plain JSON (no `v` or `user` headers).
+Non-encrypted endpoints return plain JSON directly (without `v` or `user` headers).
 
 ---
 
 ## API Reference
 
-### `decrypt(encrypted_body, user_token_b64, v, url="")`
+### `decrypt(encrypted_body, user_token_b64, v, url="", *, cache_ts="", time_header="")`
 
-Low-level decryption. Applies the two-round AES-ECB + gzip pipeline and returns the plain Python dict.
+Low-level decryption in [`decrypt.py`](decrypt.py). Applies the two-round AES-128-ECB + gzip pipeline and returns the decoded Python `dict`. Pass `url` for `v="1"`, `cache_ts` for `v="0"`, and `time_header` for `v="2"`.
 
 ```python
 from decrypt import decrypt
 import requests
 
-resp = requests.get("https://capi.coinglass.com/api/spot/rsi/list", params={"pageSize": 2})
-data = decrypt(resp.text, resp.headers["user"], resp.headers["v"])
+url = "https://capi.coinglass.com/api/spot/rsi/list"
+resp = requests.get(
+    url,
+    params={"pageSize": 2},
+    headers={"encryption": "true", "Origin": "https://www.coinglass.com", "Referer": "https://www.coinglass.com"},
+)
+data = decrypt(
+    resp.text,
+    resp.headers["user"],
+    resp.headers["v"],
+    url=url,
+    time_header=resp.headers.get("time", ""),
+)
 ```
 
 ### `fetch_and_decrypt(url, params=None, timeout=30)`
 
-High-level convenience wrapper: sends a browser-like GET request with encryption headers, then decrypts.
+High-level convenience wrapper: sends a browser-like `GET` request with `encryption: true` and `cache-ts-v2` headers, automatically handles plain JSON or `v=0/1/2` encrypted responses, and returns decoded JSON.
 
 ```python
 from decrypt import fetch_and_decrypt
@@ -127,7 +142,7 @@ print(data["total"])  # → 413
 All **136 encrypted endpoints** verified working. Summary by category:
 
 | Category | Count | What you get |
-|----------|------|-------------|
+|----------|-------|-------------|
 | **Spot** | 10 | RSI (15m/1h/4h/12h/24h) for 400+ coins, markets, info, out/in flows, market cap |
 | **Futures** | 16 | Liquidation charts/today, L/S ratio, big orders, data distribution, OI, volume |
 | **Funding Rate** | 8 | Rankings, averages, flow history, arbitrage, interest arbitrage |
@@ -159,12 +174,12 @@ All **136 encrypted endpoints** verified working. Summary by category:
 
 | Status | Count | Meaning |
 |--------|-------|---------|
-| ✅ `ENCRYPTED_ENDPOINTS_CAPI` | 136 | Encrypted (v=1), verified working, decryptable |
+| ✅ `ENCRYPTED_ENDPOINTS_CAPI` | 136 | Encrypted (`v=1`), verified working, decryptable |
 | ⚪ `EMPTY_RESPONSE_ONLY` | 57 | Responds with `{success:true}` but no data (needs session/params) |
 | ✅ `NON_ENCRYPTED_ENDPOINTS` | 16 | Plain JSON, no encryption |
 | ✅ `SPECIAL_ENDPOINTS` | 2 | Heatmap v3/v4 (non-encrypted, special routes) |
 | 🟢 `ENCRYPTED_ENDPOINTS_FULL` (active) | 4 | From webpack — still alive; some encrypted, some not |
-| ❌ `DEAD_ENDPOINTS` | 81 | From webpack — **all return 404** (block chain, mining, defi, overview routes removed by CoinGlass) |
+| ❌ `DEAD_ENDPOINTS` | 81 | From webpack — **all return 404** (routes removed by CoinGlass) |
 | **Total active** | **~215** | |
 
 ---
@@ -215,30 +230,34 @@ See [`example.py`](example.py) for a working demo.
 
 | File | Purpose |
 |------|---------|
-| [`decrypt.py`](decrypt.py) | Core decryption library |
-| [`discovered_endpoints.py`](discovered_endpoints.py) | Full endpoint catalog with params and status |
-| [`example.py`](example.py) | Usage examples |
-| [`check_endpoints.py`](check_endpoints.py) | 45-endpoint automated test suite |
-| [`PROBE_REPORT.md`](PROBE_REPORT.md) | Reverse engineering probe report (v values, headers, full analysis) |
-| [`pyproject.toml`](pyproject.toml) | Python package config |
+| [`decrypt.py`](decrypt.py) | Core `v=0/1/2` (+ legacy `55/66/77`) AES-128-ECB + gzip decryption library (`decrypt`, `fetch_and_decrypt`) |
+| [`discovered_endpoints.py`](discovered_endpoints.py) | Full CoinGlass endpoint catalog with sample query params and status buckets |
+| [`example.py`](example.py) | Runnable usage examples for RSI, futures stats, CGDI, and ETF flows |
+| [`check_endpoints.py`](check_endpoints.py) | Automated multi-endpoint verification script |
+| [`test_endpoints.py`](test_endpoints.py) | Endpoint test suite matching `check_endpoints.py` |
+| [`pyproject.toml`](pyproject.toml) | Python package metadata (`>=3.10`, `requests`, `pycryptodome`) |
+| [`llms.txt`](llms.txt) | Structured summary index for LLM crawlers and AI search engines |
 
 ---
 
-## Full Probe Report
+## FAQ
 
-See [`PROBE_REPORT.md`](PROBE_REPORT.md) for the complete reverse engineering probe results, including:
-
-- v value distribution across all endpoints
-- JSHook browser traffic capture analysis
-- Request/response header breakdown
-- Encrypted vs non-encrypted endpoint classification
-- 93-endpoint bulk verification results
+1. **How does CoinGlass encrypt its internal `capi.coinglass.com` API responses?**
+   CoinGlass uses a two-round AES-128-ECB + gzip scheme: the HTTP response header `user` holds an encrypted 16-character AES key (encrypted with `Key0 = base64(seed)[:16]` derived from `v=0/1/2`), and the JSON `"data"` field holds the gzipped JSON payload encrypted with that inner key.
+2. **Do I need a CoinGlass API key or Playwright/Selenium browser?**
+   No. Public web endpoints work with plain `requests` when `encryption: true` and `cache-ts-v2` headers are included.
+3. **Why did `decrypt()` fail when `v="1"`?**
+   When `v="1"`, `Key0` is derived from `urlparse(url).path`, so you must pass the request `url` to `decrypt(..., url=url)`. Using `fetch_and_decrypt(url)` handles this automatically.
+4. **What if CoinGlass rotates `v` to `"0"` or `"2"`?**
+   `decrypt.py` already supports `v="0"` (using the `cache-ts-v2` request timestamp) and `v="2"` (using the response `time` header), as well as legacy `55/66/77` constants.
+5. **What crypto derivatives data can I query?**
+   Spot RSI across 400+ coins, futures liquidations and long/short ratios, exchange funding rate rankings and arbitrage, open interest, options strike pain, ETF flows, Grayscale holdings, Hyperliquid vaults, and macro/market indices (`CGDI`, `AHR999`, `Pi Cycle`, etc.).
 
 ---
 
 ## Disclaimer
 
-This project is for **educational and research purposes only**. The encryption scheme was reverse-engineered from publicly accessible client-side JavaScript code. Respect CoinGlass's terms of service when using this software.
+This project is for **educational and research purposes only**. The encryption scheme was analyzed from publicly accessible client-side JavaScript code. Respect CoinGlass's terms of service when using this software.
 
 ## License
 
